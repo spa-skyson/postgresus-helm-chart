@@ -47,6 +47,70 @@ Install:
 helm install postgresus ./postgresus -n postgresus --create-namespace -f my-values.yaml
 ```
 
+### Method 4: FluxCD (GitOps)
+
+FluxCD enables GitOps-based deployment, allowing you to manage your Helm releases declaratively through Git.
+
+#### Option A: Deploy from Git Repository
+
+Create a GitRepository source:
+
+```yaml
+# flux/sources/postgresus-helm-source.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: postgresus-helm
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/spa-skyson/postgresus-helm-chart
+  ref:
+    branch: main
+```
+
+Create a HelmRelease:
+
+```yaml
+# flux/releases/postgresus-release.yaml
+apiVersion: helm.toolkit.fluxcd.io/v2beta1
+kind: HelmRelease
+metadata:
+  name: postgresus
+  namespace: postgresus
+spec:
+  interval: 10m
+  timeout: 5m
+  chart:
+    spec:
+      chart: ./postgresus
+      sourceRef:
+        kind: GitRepository
+        name: postgresus-helm
+        namespace: flux-system
+      interval: 5m
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    image:
+      tag: v1.34.0
+    persistence:
+      size: 10Gi
+      storageClassName: longhorn
+    ingress:
+      enabled: true
+      hosts:
+        - host: backup.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+```
+
 ## Structure
 
 ```
