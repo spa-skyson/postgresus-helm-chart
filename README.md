@@ -1,189 +1,165 @@
 # Postgresus Helm Chart
 
-Helm chart for deploying Postgresus - a PostgreSQL backup and management system.
+Full-featured Helm chart for deploying Postgresus in Kubernetes.
 
-## Description
+## Quick Start
 
-This Helm chart deploys Postgresus in a Kubernetes cluster using StatefulSet to ensure persistent data storage.
-
-## Installation
-
-### Install with Default Values
+### Method 1: Interactive Script
 
 ```bash
-helm install postgresus ./helm-chart/postgresus -n postgresus --create-namespace
+cd helm-chart
+./QUICKSTART.sh
 ```
 
-### Install with Custom Values
+### Method 2: Manual Installation
 
 ```bash
-helm install postgresus ./helm-chart/postgresus -n postgresus --create-namespace -f custom-values.yaml
+# Install with default values
+helm install postgresus ./postgresus -n postgresus --create-namespace
+
+# Check status
+helm status postgresus -n postgresus
+kubectl get all -n postgresus
 ```
 
-### Upgrade Release
+### Method 3: With Custom Values
 
-```bash
-helm upgrade postgresus ./helm-chart/postgresus -n postgresus
-```
-
-### Uninstall Release
-
-```bash
-helm uninstall postgresus -n postgresus
-```
-
-## Configuration
-
-### Main Parameters
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `namespace.create` | Create namespace | `true` |
-| `namespace.name` | Namespace name | `postgresus` |
-| `image.repository` | Docker image | `rostislavdugin/postgresus` |
-| `image.tag` | Image tag | `v1.34.0` |
-| `image.pullPolicy` | Image pull policy | `IfNotPresent` |
-| `replicaCount` | Number of replicas | `1` |
-
-### Resources
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `resources.requests.memory` | Memory request | `512Mi` |
-| `resources.requests.cpu` | CPU request | `250m` |
-| `resources.limits.memory` | Memory limit | `1Gi` |
-| `resources.limits.cpu` | CPU limit | `500m` |
-
-### Storage
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `persistence.enabled` | Enable persistent storage | `true` |
-| `persistence.storageClassName` | Storage class | `longhorn` |
-| `persistence.accessMode` | Access mode | `ReadWriteOnce` |
-| `persistence.size` | Storage size | `10Gi` |
-| `persistence.mountPath` | Mount path | `/postgresus-data` |
-
-### Service
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `service.type` | Service type | `ClusterIP` |
-| `service.port` | Service port | `4005` |
-| `service.targetPort` | Target port | `4005` |
-| `service.headless.enabled` | Enable headless service | `true` |
-
-### Ingress
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `ingress.enabled` | Enable Ingress | `true` |
-| `ingress.className` | Ingress class | `nginx` |
-| `ingress.hosts[0].host` | Hostname | `postgresus.home.fwz.ru` |
-| `ingress.tls` | TLS configuration | See values.yaml |
-
-### Health Checks
-
-| Parameter | Description | Default Value |
-|----------|----------|----------------------|
-| `livenessProbe.enabled` | Enable liveness probe | `false` |
-| `readinessProbe.enabled` | Enable readiness probe | `false` |
-
-## Usage Examples
-
-### Change Image Version
+Create a `my-values.yaml` file:
 
 ```yaml
-# custom-values.yaml
 image:
-  tag: v1.20.0
-```
+  tag: v1.34.0
 
-```bash
-helm upgrade postgresus ./helm-chart/postgresus -n postgresus -f custom-values.yaml
-```
-
-### Change Storage Size
-
-```yaml
-# custom-values.yaml
 persistence:
   size: 50Gi
-```
 
-### Configure Ingress for Different Domain
-
-```yaml
-# custom-values.yaml
 ingress:
   hosts:
     - host: backup.example.com
       paths:
         - path: /
           pathType: Prefix
-  tls:
-    - secretName: backup-example-com-tls
-      hosts:
-        - backup.example.com
 ```
 
-### Enable Health Checks
-
-```yaml
-# custom-values.yaml
-livenessProbe:
-  enabled: true
-
-readinessProbe:
-  enabled: true
-```
-
-## Verify Deployment
+Install:
 
 ```bash
-# Check release status
-helm status postgresus -n postgresus
+helm install postgresus ./postgresus -n postgresus --create-namespace -f my-values.yaml
+```
 
-# View pods
-kubectl get pods -n postgresus
+## Structure
 
-# View services
-kubectl get svc -n postgresus
+```
+helm-chart/
+├── postgresus/              # Main chart
+│   ├── Chart.yaml          # Chart metadata
+│   ├── values.yaml         # Default values
+│   ├── README.md           # Detailed documentation
+│   └── templates/          # Kubernetes manifests
+│       ├── _helpers.tpl    # Helper functions
+│       ├── namespace.yaml  # Namespace
+│       ├── statefulset.yaml # StatefulSet
+│       ├── service.yaml    # Services (regular + headless)
+│       └── ingress.yaml    # Ingress
+├── QUICKSTART.sh           # Interactive installation script
+├── USAGE.md                # Detailed usage guide
+└── README.md               # This file
+```
 
-# View ingress
-kubectl get ingress -n postgresus
+## Main Components
 
-# View PVC
+The chart creates the following resources:
+
+- **Namespace**: Isolated namespace
+- **StatefulSet**: For stateful application with persistent storage
+- **Service**: ClusterIP service for application access
+- **Headless Service**: For StatefulSet
+- **Ingress**: External access via NGINX Ingress Controller
+- **PVC**: Persistent Volume Claims via volumeClaimTemplates
+
+## Key Parameters
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `image.repository` | Docker image | `rostislavdugin/postgresus` |
+| `image.tag` | Image version | `v1.34.0` |
+| `replicaCount` | Number of replicas | `1` |
+| `persistence.size` | Storage size | `10Gi` |
+| `persistence.storageClassName` | Storage Class | `longhorn` |
+| `service.port` | Service port | `4005` |
+| `ingress.enabled` | Enable Ingress | `true` |
+
+For the complete list of parameters, see [postgresus/values.yaml](postgresus/values.yaml)
+
+## Common Commands
+
+```bash
+# Lint chart
+helm lint ./postgresus
+
+# View rendered templates
+helm template postgresus ./postgresus -n postgresus
+
+# Dry-run installation
+helm install postgresus ./postgresus -n postgresus --dry-run --debug
+
+# Install
+helm install postgresus ./postgresus -n postgresus --create-namespace
+
+# Upgrade
+helm upgrade postgresus ./postgresus -n postgresus
+
+# Rollback
+helm rollback postgresus -n postgresus
+
+# Release history
+helm history postgresus -n postgresus
+
+# Get values
+helm get values postgresus -n postgresus
+
+# Uninstall
+helm uninstall postgresus -n postgresus
+```
+
+## Monitoring
+
+```bash
+# Pod status
+kubectl get pods -n postgresus -w
+
+# Logs
+kubectl logs -n postgresus -l app=postgresus -f
+
+# PVC status
 kubectl get pvc -n postgresus
+
+# Events
+kubectl get events -n postgresus --sort-by='.lastTimestamp'
 ```
 
-## Debugging
+## Documentation
 
-```bash
-# View logs
-kubectl logs -n postgresus -l app=postgresus
-
-# View events
-kubectl get events -n postgresus
-
-# Describe StatefulSet
-kubectl describe statefulset postgresus -n postgresus
-
-# Render templates without installation
-helm template postgresus ./helm-chart/postgresus -n postgresus
-```
+- [postgresus/README.md](postgresus/README.md) - Complete chart documentation
+- [USAGE.md](USAGE.md) - Detailed usage guide
+- [QUICKSTART.sh](QUICKSTART.sh) - Interactive script
 
 ## Requirements
 
 - Kubernetes 1.19+
 - Helm 3.0+
-- PV provisioner (e.g., Longhorn)
-- Nginx Ingress Controller (optional)
-- Cert-Manager (optional, for automatic certificates)
+- Storage provisioner (e.g., Longhorn)
+- NGINX Ingress Controller (optional)
+- Cert-Manager (optional)
 
-## Notes
+## Support
 
-- The chart uses StatefulSet to ensure stable data storage
-- Headless service is created automatically for StatefulSet
-- By default, one application instance is created (replica=1)
-- It's recommended to configure a backup policy for PVC
+If you encounter issues:
+
+1. Check logs: `kubectl logs -n postgresus -l app=postgresus`
+2. Check events: `kubectl get events -n postgresus`
+3. Check resource status: `kubectl get all -n postgresus`
+
+## License
+
+See the LICENSE file in the Postgresus repository.
